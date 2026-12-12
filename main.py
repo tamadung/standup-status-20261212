@@ -29,9 +29,10 @@ def check_entry(text: str) -> str | None:
     """Return an error message if the entry fails the gate, else None.
 
     Gate: non-empty and not only whitespace, at most 160 characters,
-    and no leading or trailing whitespace. The checks run in the
-    order a judge would notice a problem: emptiness first, then
-    length, then formatting.
+    a single line (no newline or carriage return inside), and no
+    leading or trailing whitespace. The checks run in the order a
+    judge would notice a problem: emptiness first, then length,
+    then formatting.
     """
     if not text:
         return "entry is empty"
@@ -39,6 +40,8 @@ def check_entry(text: str) -> str | None:
         return "entry is only whitespace"
     if len(text) > 160:
         return f"entry is {len(text)} characters, over the 160 limit"
+    if "\n" in text or "\r" in text:
+        return "entry must be a single line, without newline characters"
     if text != text.strip():
         return "entry has leading or trailing whitespace"
     return None
@@ -57,14 +60,24 @@ def main() -> int:
     # whitespace, so the byte count matches len(text) in UTF-8.
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
-    # Round-trip check: read the bytes back and confirm they decode
-    # to the same text, so a silent write failure cannot pass.
+    # Round-trip check: read the bytes back and confirm they match
+    # the entry exactly -- same UTF-8 byte length (so no trailing
+    # newline slipped in) and same decoded text -- so a silent
+    # write failure cannot pass.
     with open(path, "rb") as f:
         written = f.read()
-    if written.decode("utf-8") != text:
+    expected = text.encode("utf-8")
+    if len(written) != len(expected):
+        print(
+            f"written file is {len(written)} bytes, "
+            f"expected exactly {len(expected)} bytes with no trailing newline",
+            file=sys.stderr,
+        )
+        return 1
+    if written != expected:
         print("written bytes do not match the entry", file=sys.stderr)
         return 1
-    print(f"wrote {len(text)} characters to {path}")
+    print(f"wrote {len(text)} characters ({len(expected)} bytes) to {path}")
     return 0
 
 
